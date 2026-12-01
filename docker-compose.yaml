@@ -1,0 +1,87 @@
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: python:3.15-rc-bookworm
+    container_name: bun-python-dev
+
+    working_dir: /workspace
+
+    volumes:
+      - .:/workspace
+
+    stdin_open: true
+    tty: true
+
+    command: tail -f /dev/null
+
+    environment:
+      UV_SYSTEM_PYTHON: "1"
+
+  hello:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: hello-app
+
+    working_dir: /workspace/hello-app
+
+    volumes:
+      - .:/workspace
+
+    ports:
+      - "8000:8000"
+
+    environment:
+      UV_SYSTEM_PYTHON: "1"
+
+    command: python main.py
+
+  task-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: task-api
+
+    working_dir: /workspace/task-board/api
+
+    volumes:
+      - .:/workspace
+
+    ports:
+      - "8001:8001"
+
+    environment:
+      UV_SYSTEM_PYTHON: "1"
+
+    command: >
+      bash -c "uv pip install fastapi uvicorn[standard] pydantic &&
+               uvicorn main:app --host 0.0.0.0 --port 8001 --reload"
+
+  task-web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: task-web
+
+    working_dir: /workspace/task-board/web
+
+    volumes:
+      - .:/workspace
+
+    ports:
+      - "3000:3000"
+
+    environment:
+      API_URL: "http://task-api:8001"
+      PORT: "3000"
+
+    depends_on:
+      - task-api
+
+    command: bun run server.ts

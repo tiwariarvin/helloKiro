@@ -1,0 +1,65 @@
+If you want a Docker Compose setup with:
+
+Bun 1.4.5
+uv 0.13.10
+Python 3.15 (note: Python 3.15 may not yet have an official image; use the latest available or build from source)
+Git 2.56.1
+Node.js LTS
+
+Create the following files.
+
+Dockerfile-----------------------------------------------------------
+FROM oven/bun:1.4.5
+
+# Install Node.js LTS, Python, Git, curl
+RUN apt-get update && apt-get install -y \
+    curl \
+    git \
+    python3 \
+    python3-pip \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install uv 0.13.10
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh -s -- --version 0.13.10
+
+# Make uv available in PATH
+ENV PATH="/root/.local/bin:${PATH}"
+
+# Verify installations
+RUN bun --version && \
+    node --version && \
+    python3 --version && \
+    git --version && \
+    uv --version
+
+WORKDIR /workspace
+
+CMD ["bash"]
+
+docker-compose.yml ------------------------------------------------------
+version: "3.9"
+
+services:
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: bun-python-dev
+    volumes:
+      - .:/workspace
+    working_dir: /workspace
+    stdin_open: true
+    tty: true
+
+Build and Run -----------------------------------------------------------------
+docker compose build
+docker compose up -d
+docker compose exec dev bash
+
+Verify ------------------------------------------------------------------------
+bun --version       # 1.4.5
+node --version      # LTS version
+python3 --version   # Installed Python version
+git --version
+uv --version        # 0.13.10

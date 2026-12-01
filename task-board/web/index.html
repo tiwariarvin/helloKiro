@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Task Board</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    h1 { font-size: 1.8rem; margin-bottom: 1.5rem; color: #38bdf8; }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.25rem;
+    }
+
+    .column {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 1rem;
+    }
+
+    .column h2 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.75rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid;
+    }
+
+    .col-todo h2       { color: #94a3b8; border-color: #94a3b8; }
+    .col-in-progress h2 { color: #fbbf24; border-color: #fbbf24; }
+    .col-done h2       { color: #34d399; border-color: #34d399; }
+
+    .card {
+      background: #0f172a;
+      border-radius: 8px;
+      padding: 0.75rem;
+      margin-bottom: 0.6rem;
+      position: relative;
+    }
+
+    .card-title { font-weight: 600; margin-bottom: 0.25rem; }
+    .card-desc  { font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.5rem; }
+
+    .card-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 5px;
+      padding: 0.25rem 0.6rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .btn-start  { background: #fbbf24; color: #000; }
+    .btn-done   { background: #34d399; color: #000; }
+    .btn-reopen { background: #94a3b8; color: #000; }
+    .btn-delete { background: #f87171; color: #000; }
+
+    .add-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+
+    .add-form input {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      color: #e2e8f0;
+      padding: 0.4rem 0.75rem;
+      font-size: 0.9rem;
+      flex: 1;
+      min-width: 150px;
+    }
+
+    .btn-add {
+      background: #38bdf8;
+      color: #000;
+      padding: 0.4rem 1rem;
+      font-size: 0.9rem;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <h1>📋 Task Board</h1>
+
+  <form class="add-form" id="addForm">
+    <input id="titleInput" placeholder="Task title" required />
+    <input id="descInput" placeholder="Description (optional)" />
+    <button type="submit" class="btn-add">+ Add Task</button>
+  </form>
+
+  <div class="board">
+    <div class="column col-todo">
+      <h2>To Do</h2>
+      <div id="col-todo"></div>
+    </div>
+    <div class="column col-in-progress">
+      <h2>In Progress</h2>
+      <div id="col-in-progress"></div>
+    </div>
+    <div class="column col-done">
+      <h2>Done</h2>
+      <div id="col-done"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = "/api/tasks";
+
+    async function loadTasks() {
+      const res = await fetch(API);
+      const tasks = await res.json();
+      ["todo", "in-progress", "done"].forEach(s => {
+        document.getElementById("col-" + s).innerHTML = "";
+      });
+      tasks.forEach(renderCard);
+    }
+
+    function renderCard(task) {
+      const col = document.getElementById("col-" + task.status);
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div class="card-title">${escape(task.title)}</div>
+        ${task.description ? `<div class="card-desc">${escape(task.description)}</div>` : ""}
+        <div class="card-actions">
+          ${task.status === "todo"         ? `<button class="btn-start"  onclick="move('${task.id}','in-progress')">Start</button>` : ""}
+          ${task.status === "in-progress"  ? `<button class="btn-done"   onclick="move('${task.id}','done')">Done</button>` : ""}
+          ${task.status === "done"         ? `<button class="btn-reopen" onclick="move('${task.id}','todo')">Reopen</button>` : ""}
+          <button class="btn-delete" onclick="del('${task.id}')">Delete</button>
+        </div>`;
+      col.appendChild(card);
+    }
+
+    function escape(s) {
+      return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    }
+
+    async function move(id, status) {
+      await fetch(`${API}/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      loadTasks();
+    }
+
+    async function del(id) {
+      await fetch(`${API}/${id}`, { method: "DELETE" });
+      loadTasks();
+    }
+
+    document.getElementById("addForm").addEventListener("submit", async e => {
+      e.preventDefault();
+      const title = document.getElementById("titleInput").value.trim();
+      const description = document.getElementById("descInput").value.trim();
+      await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description }),
+      });
+      e.target.reset();
+      loadTasks();
+    });
+
+    loadTasks();
+  </script>
+</body>
+</html>
